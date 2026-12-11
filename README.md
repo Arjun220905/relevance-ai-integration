@@ -35,6 +35,10 @@ python3 -B relevance.py call get_meeting_summary '{"bot_id":"YOUR_BOT_ID"}'
 
 A pending summary means transcription is still processing. Request it again after the call. For credential or access errors, verify the project connection and ownership of the bot. If the workspace cannot install agents, an engineer can still test a handler directly with `MEETSTREAM_API_KEY` and the `local` subcommand.
 
+## Validate the integration
+
+The [agent smoke test](examples/agent-smoke-test.md) includes the private meeting and explicit chat action requested for review. The [sample run](examples/smoke-output.json) is reproducible offline and labels fixture results separately from hosted acceptance.
+
 ## Development
 
 `meetstream.py` implements the API calls and summary extraction. `relevance.py` embeds those handlers into native Relevance tool definitions and installs the agent with [its instructions](agent-instructions.md). Run the test suite with `python3 -B -m unittest -v`. Tests use synthetic responses and exercise the generated steps, failure handling, and installation checks.
