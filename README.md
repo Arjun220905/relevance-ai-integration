@@ -25,7 +25,7 @@ The installer uses stable IDs within a project, so rerunning it updates the same
 | Join Test Meeting | Private Google Meet link, configuration ID, unique run ID | Requests a bot named **Relevance Test** and returns the meeting-specific bot ID. Reuse the run ID only for a retry of the same join. |
 | Get Participants | Bot ID | Returns observed names and their latest meeting status. The roster can become available after the call. |
 | Send Chat Message | Bot ID and exact message, up to 2,000 characters | Returns an acknowledgement. Confirm delivery in meeting chat before retrying an uncertain write. |
-| Get Meeting Summary | Bot ID | Returns up to five attributed transcript excerpts in meeting order. A missing or skipped transcript produces an unavailable result. |
+| Get Meeting Summary | Bot ID | Returns up to five attributed excerpts from the first transcript created for the bot, not from a later re-transcription. |
 
 The hosted agent asks for approval before joining a meeting or sending a chat message. Direct CLI calls execute immediately. To read a summary through an installed tool, replace the placeholder with the bot ID for that meeting.
 
@@ -33,7 +33,11 @@ The hosted agent asks for approval before joining a meeting or sending a chat me
 python3 -B relevance.py call get_meeting_summary '{"bot_id":"YOUR_BOT_ID"}'
 ```
 
-A pending summary means transcription is still processing. Request it again after the call. For credential or access errors, verify the project connection and ownership of the bot. If the workspace cannot install agents, an engineer can still test a handler directly with `MEETSTREAM_API_KEY` and the `local` subcommand.
+The [bot-ID endpoint](https://docs.meetstream.ai/api-reference/api-endpoints/transcription/get-transcript-by-bot-id) reads the first transcript. A skipped or failed first run says nothing about later runs. To read a specific re-transcription, use the MeetStream transcript-ID API separately.
+
+For a ready summary, `excerpt_order: timestamp` means all selected sentences had usable relative starts, with source order breaking ties. If any selected sentence lacks a start, all selected excerpts stay in transcript source order (`excerpt_order: source`), which can group them by speaker. The tool does not invent times or discard a passage because it lacks one.
+
+A pending summary means the first transcription is still processing. Request it again after the call. For credential or access errors, verify the project connection and ownership of the bot. If the workspace cannot install agents, an engineer can still test a handler directly with `MEETSTREAM_API_KEY` and the `local` subcommand.
 
 ## Validate the integration
 

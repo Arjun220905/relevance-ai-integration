@@ -61,7 +61,7 @@
         "status": "pending",
         "code": "summary_pending",
         "bot_id": "test-bot-01",
-        "message": "The transcript is processing. Run the summary again after transcription.processed."
+        "message": "The bot's first transcript is processing. Request the summary again after that run finishes."
       }
     },
     {
@@ -73,6 +73,7 @@
         "status": "ready",
         "bot_id": "test-bot-01",
         "method": "extractive",
+        "excerpt_order": "source",
         "summary": "Ari: We agreed to ship Friday.\nDee: I will update the release checklist.",
         "highlights": [
           {

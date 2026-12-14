@@ -7,4 +7,4 @@ You can ask the assistant to join a Google Meet and give you a recap. Ask your w
 3. **Ask for an action.** For attendance, ask “Who has joined?” For chat, ask “Send this exact message to the meeting: Please confirm the launch date.” Approve the message and check that it appears in Google Meet.
 4. **Get the recap.** End the call and ask “What did we decide, and who said it?” The recap uses short passages from the transcript with speaker names. If the transcript is still processing, ask again later.
 
-If the assistant reports that transcription was skipped, that call has no recap. If it reports an access problem, give your workspace administrator the error message and the meeting’s bot ID. Keep API keys out of the conversation.
+The assistant reads the first transcription run for the bot. A skipped first run has no recap here, even if a later re-transcription succeeded. If it reports an access problem, give your workspace administrator the error message and the meeting’s bot ID. Keep API keys out of the conversation.

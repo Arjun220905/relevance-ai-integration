@@ -1,5 +1,6 @@
 """Shared runtime embedded in each private Relevance AI Python tool."""
 import json
+import math
 import re
 from urllib import error, request
 from urllib.parse import urlsplit
@@ -150,6 +151,37 @@ def send_chat_message(params, token):
     return {"status": "accepted", "bot_id": bot}
 
 
+def sentence_starts(row):
+    """Yield source sentences with a relative start only when the API supplies it."""
+    text = row.get("transcript") or row.get("text") or ""
+    if not isinstance(text, str):
+        raise Problem("unsupported_transcript", "A transcript text field had an unrecognized format.")
+    if text:
+        chunks = [(text.strip(), row.get("start_time"))]
+    else:
+        chunks = []
+        words = row.get("words")
+        for word in words if isinstance(words, list) else ():
+            if isinstance(word, dict) and isinstance(word.get("text"), str) and word["text"].strip():
+                stamp = word.get("start_timestamp")
+                chunks.append((word["text"].strip(), stamp.get("relative") if isinstance(stamp, dict) else None))
+
+    # A chunk can be one word or an entire passage. Only its first character is timed.
+    starts = {}
+    offset = 0
+    for chunk, stamp in chunks:
+        if type(stamp) in (int, float) and 0 <= stamp < math.inf:
+            starts[offset] = stamp
+        offset += len(chunk) + 1
+    joined = " ".join(chunk for chunk, _ in chunks)
+    cursor = 0
+    for sentence in re.split(r"(?<=[.!?])\s+", joined):
+        if sentence:
+            at = joined.index(sentence, cursor)
+            yield sentence, starts.get(at)
+            cursor = at + len(sentence)
+
+
 def get_meeting_summary(params, token):
     bot = identifier(params, "bot_id")
     status, rows = api_call(token, f"/bots/{bot}/get_transcript")
@@ -162,9 +194,9 @@ def get_meeting_summary(params, token):
                 state = match.group(1) if match else None
             if isinstance(state, str) and state.strip().lower() == "skipped":
                 return {"status": "unavailable", "code": "transcript_skipped", "bot_id": bot,
-                        "message": "MeetStream skipped transcription. This meeting has no transcript to summarize."}
+                        "message": "The bot's first transcription run was skipped. This tool does not check later runs."}
         return {"status": "pending", "code": "summary_pending", "bot_id": bot,
-                "message": "The transcript is processing. Run the summary again after transcription.processed."}
+                "message": "The bot's first transcript is processing. Request the summary again after that run finishes."}
     if not isinstance(rows, list):
         raise Problem("unsupported_transcript", "Expected the formatted participant or segment transcript.")
     sentences = []
@@ -174,25 +206,22 @@ def get_meeting_summary(params, token):
         person = row.get("participant") or {}
         speaker = person.get("name") if isinstance(person, dict) else None
         speaker = speaker or row.get("speaker") or row.get("speakerName") or "Unknown speaker"
-        utterance = row.get("transcript") or row.get("text") or ""
-        if not utterance and isinstance(row.get("words"), list):
-            utterance = " ".join(w["text"] for w in row["words"] if isinstance(w, dict) and isinstance(w.get("text"), str))
-        if not isinstance(utterance, str):
-            raise Problem("unsupported_transcript", "A transcript text field had an unrecognized format.")
-        for sentence in re.split(r"(?<=[.!?])\s+", utterance.strip()):
-            if sentence:
-                sentences.append((str(speaker), sentence))
+        sentences.extend((str(speaker), text, start) for text, start in sentence_starts(row))
     if not sentences:
         return {"status": "unavailable", "code": "empty_transcript", "bot_id": bot,
                 "message": "The transcript contains no spoken text."}
 
     # ponytail: extract complete source sentences without a second model call.
-    # Prefer explicit decision/action language, then restore the original order.
+    # Prefer decision/action language; do not use timestamps to change which excerpts are selected.
     cues = r"\b(agreed|decided|decision|approved|deadline|owner|action|next step|will|by (?:Monday|Tuesday|Wednesday|Thursday|Friday))\b"
     ranked = sorted(range(len(sentences)), key=lambda i: -len(re.findall(cues, sentences[i][1], re.I)))
-    highlights = [{"speaker": sentences[i][0], "text": sentences[i][1][:800]}
-                  for i in sorted(ranked[:5])]
+    selected = sorted(ranked[:5])
+    timed = all(sentences[i][2] is not None for i in selected)
+    if timed:
+        selected.sort(key=lambda i: sentences[i][2])  # source order breaks ties
+    highlights = [{"speaker": sentences[i][0], "text": sentences[i][1][:800]} for i in selected]
     return {"status": "ready", "bot_id": bot, "method": "extractive",
+            "excerpt_order": "timestamp" if timed else "source",
             "summary": "\n".join(f"{h['speaker']}: {h['text']}" for h in highlights),
             "highlights": highlights}
 

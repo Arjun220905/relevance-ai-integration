@@ -59,10 +59,10 @@ OPTIONS = {
         record({"bot_id": BOT, "message": string("Exact message for this meeting's chat.", minLength=1, maxLength=2000)}),
         [record({"status": state("accepted"), "bot_id": ID})]),
     "get_meeting_summary": (
-        "Get Meeting Summary", "Fetch the formatted transcript and return a speaker-attributed extractive summary. Report a pending or unavailable state when applicable.",
+        "Get Meeting Summary", "Summarize the first transcript created for this bot, not later re-transcriptions. Report a pending or unavailable state when applicable.",
         record({"bot_id": BOT}), [
             record({"status": state("ready"), "bot_id": ID, "method": state("extractive"),
-                    "summary": TEXT, "highlights": array(HIGHLIGHT)}),
+                    "excerpt_order": string(enum=["timestamp", "source"]), "summary": TEXT, "highlights": array(HIGHLIGHT)}),
             record({"status": string(enum=["pending", "unavailable"]), "bot_id": ID, "code": TEXT, "message": TEXT})]),
 }
 
